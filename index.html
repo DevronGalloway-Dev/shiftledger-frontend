@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShiftLedger — Store Time & Payroll</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --blue: #2563eb; --green: #16a34a; --amber: #d97706; --red: #dc2626; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+    .stat-box { background: var(--bg); padding: 0.9rem; border-radius: 8px; border: 1px solid var(--border); }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-val { font-size: 1.35rem; font-weight: 700; margin-top: 0.25rem; }
+    .kiosk-form { display: grid; grid-template-columns: 2fr 1fr auto; gap: 0.75rem; }
+    input, button { padding: 0.65rem 0.85rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.95rem; }
+    button { border: none; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--blue); }
+    .btn-out { background: var(--green); font-size: 0.85rem; padding: 0.45rem 0.75rem; }
+    .btn-fix { background: var(--amber); font-size: 0.85rem; padding: 0.45rem 0.75rem; margin-left: 0.4rem; }
+    .shift-row { display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 0; border-bottom: 1px solid var(--border); }
+    .shift-row:last-child { border-bottom: none; }
+    .badge { font-size: 0.72rem; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 700; text-transform: uppercase; }
+    .badge-OPEN { background: #1d4ed8; }
+    .badge-COMPLETED { background: #15803d; }
+    .badge-MISSED_PUNCH_FIXED { background: #b45309; }
+    .error-banner { background: #7f1d1d; border: 1px solid var(--red); padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; display: none; }
+    dialog { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; width: 100%; max-width: 420px; }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+    .modal-grid { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="margin:0;">ShiftLedger</h1>
+      <small style="color: var(--muted);">Store ID: graham-store-01 • Eastern Time (ET)</small>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+      <button id="export-csv-btn" style="background: var(--green);">Export Payroll CSV</button>
+      <button id="refresh-btn" style="background: var(--card); border: 1px solid var(--border);">Refresh Data</button>
+    </div>
+  </header>
+
+  <div id="error-banner" class="error-banner"></div>
+
+  <div class="card stats">
+    <div class="stat-box"><div class="stat-label">Active Open Shifts</div><div class="stat-val" id="stat-open">0</div></div>
+    <div class="stat-box"><div class="stat-label">Total Hours</div><div class="stat-val" id="stat-hours">0.00</div></div>
+    <div class="stat-box"><div class="stat-label">Overtime Hours (1.5x)</div><div class="stat-val" id="stat-ot">0.00</div></div>
+    <div class="stat-box"><div class="stat-label">Total Gross Payroll</div><div class="stat-val" id="stat-pay">$0.00</div></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Employee Kiosk Clock-In</h3>
+    <form id="clock-in-form" class="kiosk-form">
+      <input type="text" id="emp-name" placeholder="Employee Full Name" required />
+      <input type="number" id="emp-rate" step="0.01" value="15.00" placeholder="Hourly Rate ($)" required />
+      <button type="submit" class="btn-primary">Clock In Now</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Shift Log & Missed Punch Queue</h3>
+    <div id="shift-list"><p style="color: var(--muted);">Loading shifts from server...</p></div>
+  </div>
+
+  <dialog id="fix-modal">
+    <h3 style="margin:0;">Resolve Missed Punch</h3>
+    <p id="fix-subtitle" style="color: var(--muted); font-size: 0.9rem; margin: 0.4rem 0 0;"></p>
+    <form id="fix-form" class="modal-grid">
+      <input type="hidden" id="fix-shift-id" />
+      <label style="font-size: 0.85rem;">Actual Clock-Out Date & Time (Local)</label>
+      <input type="datetime-local" id="fix-clock-out" required />
+      <label style="font-size: 0.85rem;">Manager Audit Note</label>
+      <input type="text" id="fix-note" placeholder="e.g., Verified with closing manager" required />
+      <label style="font-size: 0.85rem;">Manager 4-Digit PIN</label>
+      <input type="password" id="fix-pin" maxlength="6" placeholder="Enter Manager PIN" required />
+      <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:0.5rem;">
+        <button type="button" id="cancel-fix" style="background: transparent; border: 1px solid var(--border);">Cancel</button>
+        <button type="submit" class="btn-primary">Save Correction</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
+
