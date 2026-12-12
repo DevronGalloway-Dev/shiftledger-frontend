@@ -29,6 +29,20 @@
     dialog { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; width: 100%; max-width: 420px; }
     dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
     .modal-grid { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
+
+    * { box-sizing: border-box; }
+    @media (max-width: 640px) {
+      body { margin: 1rem auto; padding: 0 0.75rem; }
+      header { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+      header > div:last-child { display: grid !important; grid-template-columns: 1fr 1fr; }
+      .stats { grid-template-columns: repeat(2, 1fr); gap: 0.65rem; }
+      .kiosk-form { grid-template-columns: 1fr; }
+      .kiosk-form input, .kiosk-form button { width: 100%; }
+      .shift-row { flex-direction: column; align-items: flex-start; gap: 0.65rem; }
+      .shift-row > div:last-child { display: flex; width: 100%; gap: 0.5rem; }
+      .shift-row button { flex: 1; margin-left: 0 !important; }
+    }
+
   </style>
 </head>
 <body>
