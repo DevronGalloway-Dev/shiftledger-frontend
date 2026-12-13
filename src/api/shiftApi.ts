@@ -1,57 +1,61 @@
-import type { ShiftPunch } from "../types/shift";
-
-const API_ROOT = import.meta.env.VITE_API_URL || "http://localhost:8080";
+const API_ROOT = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/+$/, "");
 const BASE_URL = `${API_ROOT}/api/shifts`;
-const HEADERS = {
-  "Content-Type": "application/json",
-  "X-Tenant-Id": "graham-store-01",
-};
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    const errBody = await res.json().catch(() => ({ error: "Server request failed" }));
-    throw new Error(errBody.error || `Error ${res.status}`);
+    const text = await res.text().catch(() => "");
+    throw new Error(`HTTP ${res.status} from ${BASE_URL}: ${text || res.statusText}`);
   }
-  return res.json();
+  return res.json() as Promise<T>;
 }
 
-export async function fetchShifts(): Promise<ShiftPunch[]> {
-  const res = await fetch(BASE_URL, { headers: HEADERS });
-  return handleResponse<ShiftPunch[]>(res);
+async function safeFetch<T>(url: string, options?: RequestInit): Promise<T> {
+  try {
+    const res = await fetch(url, options);
+    return await handleResponse<T>(res);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`[Target: ${url}] ${msg}`);
+  }
 }
 
-export async function clockInEmployee(employeeName: string, hourlyRate: number): Promise<ShiftPunch> {
-  const res = await fetch(`${BASE_URL}/clock-in`, {
+export function fetchShifts() {
+  return safeFetch(`${BASE_URL}`, {
+    headers: { "X-Tenant-Id": "graham-store-01" },
+  });
+}
+
+export function clockInEmployee(employeeName: string, hourlyRate: number) {
+  return safeFetch(`${BASE_URL}/clock-in`, {
     method: "POST",
-    headers: HEADERS,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Tenant-Id": "graham-store-01",
+    },
     body: JSON.stringify({ employeeName, hourlyRate }),
   });
-  return handleResponse<ShiftPunch>(res);
 }
 
-export async function clockOutEmployee(shiftId: string): Promise<ShiftPunch> {
-  const res = await fetch(`${BASE_URL}/${shiftId}/clock-out`, {
+export function clockOutEmployee(shiftId: string) {
+  return safeFetch(`${BASE_URL}/${shiftId}/clock-out`, {
     method: "POST",
-    headers: HEADERS,
+    headers: { "X-Tenant-Id": "graham-store-01" },
   });
-  return handleResponse<ShiftPunch>(res);
 }
 
-export async function fixMissedPunch(
+export function fixMissedPunch(
   shiftId: string,
-  correctedClockOutIso: string,
+  correctedClockOut: string,
   managerNote: string,
   managerPin: string
-): Promise<ShiftPunch> {
-  const res = await fetch(`${BASE_URL}/${shiftId}/fix`, {
+) {
+  return safeFetch(`${BASE_URL}/${shiftId}/fix`, {
     method: "PUT",
-    headers: HEADERS,
-    body: JSON.stringify({
-      correctedClockOut: correctedClockOutIso,
-      managerNote,
-      managerPin,
-    }),
+    headers: {
+      "Content-Type": "application/json",
+      "X-Tenant-Id": "graham-store-01",
+    },
+    body: JSON.stringify({ correctedClockOut, managerNote, managerPin }),
   });
-  return handleResponse<ShiftPunch>(res);
 }
 
