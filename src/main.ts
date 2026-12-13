@@ -161,7 +161,7 @@ function init(): void {
     }, 1500);
   });
 
-  document.querySelector("#export-btn")?.addEventListener("click", () => exportPayrollCsv(allShifts));
+  document.querySelector("#export-csv-btn")?.addEventListener("click", () => exportPayrollCsv(allShifts));
 
   loadAndRender();
 }
