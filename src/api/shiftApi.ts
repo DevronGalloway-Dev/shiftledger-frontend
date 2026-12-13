@@ -1,6 +1,6 @@
 import type { ShiftPunch } from "../types/shift";
 
-const API_ROOT = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/+$/, "");
+const API_ROOT = (import.meta.env.VITE_API_URL || "http://railway.app").replace(/\/+$/, "");
 const BASE_URL = `${API_ROOT}/api/shifts`;
 
 async function handleResponse<T>(res: Response): Promise<T> {
