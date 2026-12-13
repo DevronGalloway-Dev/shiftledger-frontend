@@ -1,3 +1,5 @@
+import type { ShiftPunch } from "../types/shift";
+
 const API_ROOT = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/+$/, "");
 const BASE_URL = `${API_ROOT}/api/shifts`;
 
@@ -19,14 +21,14 @@ async function safeFetch<T>(url: string, options?: RequestInit): Promise<T> {
   }
 }
 
-export function fetchShifts() {
-  return safeFetch(`${BASE_URL}`, {
+export function fetchShifts(): Promise<ShiftPunch[]> {
+  return safeFetch<ShiftPunch[]>(`${BASE_URL}`, {
     headers: { "X-Tenant-Id": "graham-store-01" },
   });
 }
 
-export function clockInEmployee(employeeName: string, hourlyRate: number) {
-  return safeFetch(`${BASE_URL}/clock-in`, {
+export function clockInEmployee(employeeName: string, hourlyRate: number): Promise<ShiftPunch> {
+  return safeFetch<ShiftPunch>(`${BASE_URL}/clock-in`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -36,8 +38,8 @@ export function clockInEmployee(employeeName: string, hourlyRate: number) {
   });
 }
 
-export function clockOutEmployee(shiftId: string) {
-  return safeFetch(`${BASE_URL}/${shiftId}/clock-out`, {
+export function clockOutEmployee(shiftId: string): Promise<ShiftPunch> {
+  return safeFetch<ShiftPunch>(`${BASE_URL}/${shiftId}/clock-out`, {
     method: "POST",
     headers: { "X-Tenant-Id": "graham-store-01" },
   });
@@ -48,8 +50,8 @@ export function fixMissedPunch(
   correctedClockOut: string,
   managerNote: string,
   managerPin: string
-) {
-  return safeFetch(`${BASE_URL}/${shiftId}/fix`, {
+): Promise<ShiftPunch> {
+  return safeFetch<ShiftPunch>(`${BASE_URL}/${shiftId}/fix`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
