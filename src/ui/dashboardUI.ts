@@ -151,7 +151,26 @@ export function renderDashboard(shifts: ShiftPunch[], filter: ShiftFilter): void
 }
 
 export function exportPayrollCsv(shifts: ShiftPunch[]): void {
-  const headers = ["Employee", "Status", "ClockIn", "ClockOut", "BreakMinutes", "NetHours", "RegularHours", "OvertimeHours", "HourlyRate", "GrossPay", "AuditNote"];
+  if (!shifts || shifts.length === 0) {
+    showError("No shifts available to export yet.");
+    return;
+  }
+
+  clearError();
+
+  const headers = [
+    "Employee",
+    "Status",
+    "ClockIn",
+    "ClockOut",
+    "BreakMinutes",
+    "NetHours",
+    "RegularHours",
+    "OvertimeHours",
+    "HourlyRate",
+    "GrossPay",
+    "AuditNote",
+  ];
   const rows = shifts.map((s) => [
     `"${s.employeeName.replace(/"/g, '""')}"`,
     s.status,
@@ -166,10 +185,20 @@ export function exportPayrollCsv(shifts: ShiftPunch[]): void {
     `"${(s.auditNote || "").replace(/"/g, '""')}"`,
   ]);
 
-  const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+  const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  link.download = `shiftledger-${getStoreId()}-payroll.csv`;
+  link.href = url;
+  link.setAttribute("download", `shiftledger-${getStoreId()}-payroll.csv`);
+  link.style.display = "none";
+  document.body.appendChild(link);
   link.click();
+
+  setTimeout(() => {
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, 1000);
 }
 
