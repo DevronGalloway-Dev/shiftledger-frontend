@@ -130,6 +130,35 @@
   </dialog>
 
   <script type="module" src="/src/main.ts"></script>
+
+  <dialog id="fix-punch-modal" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:12px;padding:1.25rem;max-width:420px;width:92%;">
+      <form id="fix-punch-form" method="dialog" style="display:flex;flex-direction:column;gap:0.85rem;">
+        <h3 style="margin:0;font-size:1.1rem;">Fix Missed Punch</h3>
+        <p id="fix-punch-employee" class="sub" style="margin:0;">Select corrected clock-out date &amp; time</p>
+
+        <label style="display:flex;flex-direction:column;gap:0.3rem;font-size:0.85rem;">
+          <span>Corrected Clock-Out Date &amp; Time</span>
+          <input id="fix-clock-out-input" type="datetime-local" required style="padding:0.65rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:1rem;" />
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:0.3rem;font-size:0.85rem;">
+          <span>Audit Reason</span>
+          <input id="fix-note-input" type="text" placeholder="e.g., Forgot to clock out after close" required style="padding:0.65rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:0.3rem;font-size:0.85rem;">
+          <span>4-Digit Manager PIN</span>
+          <input id="fix-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required style="padding:0.65rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;letter-spacing:0.25rem;" />
+        </label>
+
+        <div style="display:flex;gap:0.6rem;justify-content:flex-end;margin-top:0.25rem;">
+          <button type="button" id="fix-cancel-btn" style="background:#475569;color:#f8fafc;">Cancel</button>
+          <button type="submit" style="background:#2563eb;color:#ffffff;font-weight:700;">Save Correction</button>
+        </div>
+      </form>
+    </dialog>
+
+
 </body>
 </html>
 

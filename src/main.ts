@@ -19,6 +19,12 @@ import type { ShiftPunch } from "./types/shift";
 
 let allShifts: ShiftPunch[] = [];
 let activeFilter: ShiftFilter = "ALL";
+let activeFixShiftId: string | null = null;
+
+function toLocalDatetimeInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 async function loadAndRender(): Promise<void> {
   try {
@@ -38,6 +44,25 @@ async function runAction(fn: () => Promise<unknown>): Promise<void> {
   } catch (err) {
     showError(err instanceof Error ? err.message : "Action failed");
   }
+}
+
+function openFixModal(shift: ShiftPunch): void {
+  activeFixShiftId = shift.id;
+  const modal = document.querySelector<HTMLDialogElement>("#fix-punch-modal");
+  const empLabel = document.querySelector<HTMLElement>("#fix-punch-employee");
+  const timeInput = document.querySelector<HTMLInputElement>("#fix-clock-out-input");
+  const noteInput = document.querySelector<HTMLInputElement>("#fix-note-input");
+  const pinInput = document.querySelector<HTMLInputElement>("#fix-pin-input");
+
+  if (empLabel) empLabel.textContent = `Employee: ${shift.employeeName}`;
+  if (timeInput) {
+    const defaultDate = shift.clockOut ? new Date(shift.clockOut) : new Date();
+    timeInput.value = toLocalDatetimeInputValue(defaultDate);
+  }
+  if (noteInput) noteInput.value = "";
+  if (pinInput) pinInput.value = "";
+
+  modal?.showModal();
 }
 
 function init(): void {
@@ -82,19 +107,33 @@ function init(): void {
 
     const fixBtn = target.closest<HTMLButtonElement>(".btn-fix");
     if (fixBtn?.dataset.id) {
-      const timeStr = window.prompt("Enter corrected clock-out time (YYYY-MM-DDTHH:MM, e.g., 2026-12-13T17:30):");
-      if (!timeStr) return;
-      const parsed = new Date(timeStr);
-      if (Number.isNaN(parsed.getTime())) {
-        showError("Invalid date/time format. Use YYYY-MM-DDTHH:MM");
-        return;
-      }
-      const note = window.prompt("Reason for missed punch adjustment:") || "Manager correction";
-      const pin = window.prompt("Enter 4-Digit Manager PIN:");
-      if (!pin) return;
-
-      await runAction(() => fixMissedPunch(fixBtn.dataset.id!, parsed.toISOString(), note, pin));
+      const shift = allShifts.find((s) => s.id === fixBtn.dataset.id);
+      if (shift) openFixModal(shift);
     }
+  });
+
+  const fixModal = document.querySelector<HTMLDialogElement>("#fix-punch-modal");
+  document.querySelector("#fix-cancel-btn")?.addEventListener("click", () => {
+    activeFixShiftId = null;
+    fixModal?.close();
+  });
+
+  document.querySelector<HTMLFormElement>("#fix-punch-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!activeFixShiftId) return;
+
+    const timeVal = document.querySelector<HTMLInputElement>("#fix-clock-out-input")?.value || "";
+    const noteVal = document.querySelector<HTMLInputElement>("#fix-note-input")?.value.trim() || "Manager correction";
+    const pinVal = document.querySelector<HTMLInputElement>("#fix-pin-input")?.value.trim() || "";
+
+    const parsed = new Date(timeVal);
+    if (!timeVal || Number.isNaN(parsed.getTime()) || !pinVal) return;
+
+    const targetId = activeFixShiftId;
+    activeFixShiftId = null;
+    fixModal?.close();
+
+    await runAction(() => fixMissedPunch(targetId, parsed.toISOString(), noteVal, pinVal));
   });
 
   document.querySelector("#shift-filter-group")?.addEventListener("click", (e) => {
