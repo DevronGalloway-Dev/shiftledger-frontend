@@ -75,6 +75,37 @@
     </form>
   </div>
 
+  <section class="card" style="margin-bottom: 1.25rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.85rem;">
+        <div>
+          <h2 style="margin:0; font-size:1.05rem;">Live Shift Labor Tracker</h2>
+          <p class="sub" style="margin:0.2rem 0 0;">Enter shift sales to track real-time labor % &amp; active burn rate</p>
+        </div>
+        
+        <div id="shift-filter-group" style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+          <button type="button" class="filter-btn active" data-filter="ALL" style="padding:0.4rem 0.75rem; font-size:0.8rem;">All Shifts</button>
+          <button type="button" class="filter-btn" data-filter="TODAY" style="padding:0.4rem 0.75rem; font-size:0.8rem;">Today</button>
+          <button type="button" class="filter-btn" data-filter="AM" style="padding:0.4rem 0.75rem; font-size:0.8rem;">AM Shift</button>
+          <button type="button" class="filter-btn" data-filter="PM" style="padding:0.4rem 0.75rem; font-size:0.8rem;">PM Shift</button>
+        </div>
+      </div>
+
+      <div class="kiosk-form" style="margin-bottom:0.85rem;">
+        <input id="shift-sales-input" type="number" step="1" min="0" placeholder="Current Shift Sales ($)" />
+        <input id="target-labor-input" type="number" step="0.5" min="1" max="100" value="22" placeholder="Target Labor %" />
+        <div id="burn-rate-pill" style="display:flex; align-items:center; justify-content:center; padding:0.65rem 0.9rem; border-radius:8px; background:#0f172a; border:1px solid #334155; font-weight:700; font-size:0.9rem;">
+          Burn: $0.00/hr
+        </div>
+      </div>
+
+      <div id="labor-summary-bar" style="padding:0.75rem 1rem; border-radius:8px; background:#0f172a; border:1px solid #334155; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; font-size:0.9rem;">
+        <span>Filtered Labor Cost: <strong id="filtered-labor-cost">$0.00</strong> (<span id="filtered-labor-hours">0.00h</span>)</span>
+        <span id="labor-percent-badge" style="font-weight:700; color:#94a3b8;">Enter Shift Sales for Labor %</span>
+      </div>
+    </section>
+
+
+
   <div class="card">
     <h3 style="margin-top:0;">Shift Log & Missed Punch Queue</h3>
     <div id="shift-list"><p style="color: var(--muted);">Loading shifts from server...</p></div>

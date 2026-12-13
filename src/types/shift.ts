@@ -6,6 +6,8 @@ export interface ShiftPunch {
   employeeName: string;
   clockIn: string;
   clockOut: string | null;
+  breakStart: string | null;
+  totalBreakMinutes: number;
   hourlyRate: number;
   regularHours: number;
   overtimeHours: number;
@@ -15,6 +17,5 @@ export interface ShiftPunch {
   grossPay: number;
   status: ShiftStatus;
   auditNote: string | null;
-  managerNote?: string | null;
 }
 
