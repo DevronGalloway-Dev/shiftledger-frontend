@@ -10,7 +10,10 @@ import {
 import {
   clearError,
   exportPayrollCsv,
+  getArchiveCutoff,
+  getFilteredShifts,
   renderDashboard,
+  setArchiveCutoff,
   showError,
   updateLaborAnalytics,
   type ShiftFilter,
@@ -19,6 +22,7 @@ import type { ShiftPunch } from "./types/shift";
 
 let allShifts: ShiftPunch[] = [];
 let activeFilter: ShiftFilter = "ALL";
+let showArchived = false;
 let activeFixShiftId: string | null = null;
 
 function toLocalDatetimeInputValue(date: Date): string {
@@ -30,7 +34,7 @@ async function loadAndRender(): Promise<void> {
   try {
     clearError();
     allShifts = await fetchShifts();
-    renderDashboard(allShifts, activeFilter);
+    renderDashboard(allShifts, activeFilter, showArchived);
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to load shifts");
   }
@@ -143,11 +147,15 @@ function init(): void {
     document.querySelectorAll<HTMLButtonElement>(".filter-btn").forEach((b) => {
       b.style.background = b === btn ? "#3b82f6" : "#1e293b";
     });
-    renderDashboard(allShifts, activeFilter);
+    renderDashboard(allShifts, activeFilter, showArchived);
   });
 
-  document.querySelector("#shift-sales-input")?.addEventListener("input", () => updateLaborAnalytics(allShifts, activeFilter));
-  document.querySelector("#target-labor-input")?.addEventListener("input", () => updateLaborAnalytics(allShifts, activeFilter));
+  document.querySelector("#shift-sales-input")?.addEventListener("input", () => {
+    updateLaborAnalytics(allShifts, activeFilter, showArchived);
+  });
+  document.querySelector("#target-labor-input")?.addEventListener("input", () => {
+    updateLaborAnalytics(allShifts, activeFilter, showArchived);
+  });
 
   const refreshBtn = document.querySelector<HTMLButtonElement>("#refresh-btn");
   refreshBtn?.addEventListener("click", async () => {
@@ -161,8 +169,41 @@ function init(): void {
     }, 1500);
   });
 
-  document.querySelector("#export-csv-btn")?.addEventListener("click", () => exportPayrollCsv(allShifts));
+  document.querySelector("#export-csv-btn")?.addEventListener("click", () => {
+    const exportList = getFilteredShifts(allShifts, activeFilter, true);
+    exportPayrollCsv(exportList);
+  });
 
+  const clearViewBtn = document.querySelector<HTMLButtonElement>("#clear-view-btn");
+  const toggleArchiveBtn = document.querySelector<HTMLButtonElement>("#toggle-archive-btn");
+
+  const syncArchiveUi = () => {
+    const hasCutoff = getArchiveCutoff() > 0;
+    if (toggleArchiveBtn) {
+      toggleArchiveBtn.style.display = hasCutoff ? "inline-block" : "none";
+      toggleArchiveBtn.textContent = showArchived ? "Hide Archived" : "Show Archived";
+    }
+  };
+
+  clearViewBtn?.addEventListener("click", () => {
+    const pin = window.prompt("Enter 4-Digit Manager PIN to archive completed shifts from view:");
+    if (pin !== "2468") {
+      if (pin !== null) showError("Invalid Manager PIN");
+      return;
+    }
+    setArchiveCutoff(Date.now());
+    showArchived = false;
+    syncArchiveUi();
+    renderDashboard(allShifts, activeFilter, showArchived);
+  });
+
+  toggleArchiveBtn?.addEventListener("click", () => {
+    showArchived = !showArchived;
+    syncArchiveUi();
+    renderDashboard(allShifts, activeFilter, showArchived);
+  });
+
+  syncArchiveUi();
   loadAndRender();
 }
 
