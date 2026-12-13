@@ -1,6 +1,6 @@
 import type { ShiftPunch } from "../types/shift";
 
-const API_ROOT = (import.meta.env.VITE_API_URL || "https://railway.app").replace(/\/+$/, "");
+const API_ROOT = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const BASE_URL = `${API_ROOT}/api/shifts`;
 
 export function getStoreId(): string {
