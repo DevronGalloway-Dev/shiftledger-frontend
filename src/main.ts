@@ -1,5 +1,7 @@
 import {
   fetchShifts,
+  fetchStoreInfo,
+  verifyStoreManagerPin,
   clockInEmployee,
   startEmployeeBreak,
   endEmployeeBreak,
@@ -88,6 +90,16 @@ function init(): void {
     storeSub.textContent = `Store ID: ${getStoreId()} • Weekly Timecard & Shift Labor Control`;
   }
 
+  fetchStoreInfo()
+    .then((info) => {
+      if (storeSub) {
+        storeSub.textContent = `${info.businessName} (${info.tenantId}) • Weekly Timecard & Shift Labor Control`;
+      }
+    })
+    .catch(() => {
+      // Unauthorized store key errors are surfaced by loadAndRender()
+    });
+
   const hourlyDatePicker = document.querySelector<HTMLInputElement>("#hourly-date-picker");
   if (hourlyDatePicker) {
     hourlyDatePicker.value = getTodayDateString();
@@ -114,7 +126,7 @@ function init(): void {
     const breakBtn = target.closest<HTMLButtonElement>(".btn-break");
     if (breakBtn?.dataset.id) {
       const isOnBreak = breakBtn.dataset.onBreak === "true";
-      const pin = window.prompt(`Enter 4-Digit Manager PIN to ${isOnBreak ? "end" : "start"} break:`);
+      const pin = window.prompt(`Enter this store's 4-Digit Manager PIN to ${isOnBreak ? "end" : "start"} break:`);
       if (!pin) return;
       await runAction(() =>
         isOnBreak
@@ -207,16 +219,19 @@ function init(): void {
     }
   };
 
-  clearViewBtn?.addEventListener("click", () => {
-    const pin = window.prompt("Enter 4-Digit Manager PIN to archive completed shifts from view:");
-    if (pin !== "2468") {
-      if (pin !== null) showError("Invalid Manager PIN");
-      return;
+  clearViewBtn?.addEventListener("click", async () => {
+    const pin = window.prompt("Enter this store's 4-Digit Manager PIN to archive completed shifts:");
+    if (!pin) return;
+    try {
+      clearError();
+      await verifyStoreManagerPin(pin);
+      setArchiveCutoff(Date.now());
+      showArchived = false;
+      syncArchiveUi();
+      renderDashboard(allShifts, activeFilter, showArchived);
+    } catch (err) {
+      showError(err instanceof Error ? err.message : "Invalid Manager PIN");
     }
-    setArchiveCutoff(Date.now());
-    showArchived = false;
-    syncArchiveUi();
-    renderDashboard(allShifts, activeFilter, showArchived);
   });
 
   toggleArchiveBtn?.addEventListener("click", () => {

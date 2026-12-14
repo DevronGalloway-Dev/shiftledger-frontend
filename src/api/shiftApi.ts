@@ -13,6 +13,27 @@ export function getStoreId(): string {
   return localStorage.getItem("shiftledger_store_id") || "demo-store";
 }
 
+export function getStoreKey(): string {
+  const params = new URLSearchParams(window.location.search);
+  const urlKey = params.get("key")?.trim();
+  if (urlKey) {
+    localStorage.setItem("shiftledger_store_key", urlKey);
+    return urlKey;
+  }
+  return localStorage.getItem("shiftledger_store_key") || "";
+}
+
+function storeHeaders(includeJson = false): Record<string, string> {
+  const headers: Record<string, string> = {
+    "X-Tenant-Id": getStoreId(),
+    "X-Store-Key": getStoreKey(),
+  };
+  if (includeJson) {
+    headers["Content-Type"] = "application/json";
+  }
+  return headers;
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -29,28 +50,34 @@ async function handleResponse<T>(res: Response): Promise<T> {
 }
 
 async function safeFetch<T>(url: string, options?: RequestInit): Promise<T> {
-  try {
-    const res = await fetch(url, options);
-    return await handleResponse<T>(res);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new Error(msg);
-  }
+  const res = await fetch(url, options);
+  return handleResponse<T>(res);
+}
+
+export function fetchStoreInfo(): Promise<{ tenantId: string; businessName: string }> {
+  return safeFetch<{ tenantId: string; businessName: string }>(`${BASE_URL}/store-info`, {
+    headers: storeHeaders(),
+  });
+}
+
+export function verifyStoreManagerPin(managerPin: string): Promise<{ valid: boolean }> {
+  return safeFetch<{ valid: boolean }>(`${BASE_URL}/verify-pin`, {
+    method: "POST",
+    headers: storeHeaders(true),
+    body: JSON.stringify({ managerPin }),
+  });
 }
 
 export function fetchShifts(): Promise<ShiftPunch[]> {
   return safeFetch<ShiftPunch[]>(`${BASE_URL}`, {
-    headers: { "X-Tenant-Id": getStoreId() },
+    headers: storeHeaders(),
   });
 }
 
 export function clockInEmployee(employeeName: string, hourlyRate: number): Promise<ShiftPunch> {
   return safeFetch<ShiftPunch>(`${BASE_URL}/clock-in`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Tenant-Id": getStoreId(),
-    },
+    headers: storeHeaders(true),
     body: JSON.stringify({ employeeName, hourlyRate }),
   });
 }
@@ -58,10 +85,7 @@ export function clockInEmployee(employeeName: string, hourlyRate: number): Promi
 export function startEmployeeBreak(shiftId: string, managerPin: string): Promise<ShiftPunch> {
   return safeFetch<ShiftPunch>(`${BASE_URL}/${shiftId}/break-start`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Tenant-Id": getStoreId(),
-    },
+    headers: storeHeaders(true),
     body: JSON.stringify({ managerPin }),
   });
 }
@@ -69,10 +93,7 @@ export function startEmployeeBreak(shiftId: string, managerPin: string): Promise
 export function endEmployeeBreak(shiftId: string, managerPin: string): Promise<ShiftPunch> {
   return safeFetch<ShiftPunch>(`${BASE_URL}/${shiftId}/break-end`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Tenant-Id": getStoreId(),
-    },
+    headers: storeHeaders(true),
     body: JSON.stringify({ managerPin }),
   });
 }
@@ -80,7 +101,7 @@ export function endEmployeeBreak(shiftId: string, managerPin: string): Promise<S
 export function clockOutEmployee(shiftId: string): Promise<ShiftPunch> {
   return safeFetch<ShiftPunch>(`${BASE_URL}/${shiftId}/clock-out`, {
     method: "POST",
-    headers: { "X-Tenant-Id": getStoreId() },
+    headers: storeHeaders(),
   });
 }
 
@@ -92,10 +113,7 @@ export function fixMissedPunch(
 ): Promise<ShiftPunch> {
   return safeFetch<ShiftPunch>(`${BASE_URL}/${shiftId}/fix`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Tenant-Id": getStoreId(),
-    },
+    headers: storeHeaders(true),
     body: JSON.stringify({ correctedClockOut, managerNote, managerPin }),
   });
 }
