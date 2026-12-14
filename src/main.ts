@@ -96,9 +96,7 @@ function init(): void {
         storeSub.textContent = `${info.businessName} (${info.tenantId}) • Weekly Timecard & Shift Labor Control`;
       }
     })
-    .catch(() => {
-      // Unauthorized store key errors are surfaced by loadAndRender()
-    });
+    .catch(() => {});
 
   const hourlyDatePicker = document.querySelector<HTMLInputElement>("#hourly-date-picker");
   if (hourlyDatePicker) {
@@ -245,4 +243,3 @@ function init(): void {
 }
 
 init();
-

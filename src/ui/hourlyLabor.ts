@@ -29,6 +29,22 @@ function formatHourLabel(hour: number): string {
   return `${h12}:00 ${suffix}`;
 }
 
+function extractCompletedBreakWindows(s: ShiftPunch): Array<{ start: number; end: number }> {
+  const windows: Array<{ start: number; end: number }> = [];
+  if (!s.auditNote) return windows;
+
+  const regex = /\[([0-9T:.\-+Z]+)\|[^\]]*?([0-9T:.\-+Z]+)\]/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(s.auditNote)) !== null) {
+    const start = new Date(match[1]).getTime();
+    const end = new Date(match[2]).getTime();
+    if (!Number.isNaN(start) && !Number.isNaN(end) && end > start) {
+      windows.push({ start, end });
+    }
+  }
+  return windows;
+}
+
 export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: string): void {
   const tbody = document.querySelector<HTMLElement>("#hourly-breakdown-body");
   if (!tbody) return;
@@ -40,7 +56,6 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
   const savedSales = loadHourlySales(selectedDateStr);
   const nowMs = Date.now();
 
-  // Operating hours window: 6:00 AM (6) through 11:00 PM (23)
   const hours: number[] = [];
   for (let h = 6; h <= 23; h++) {
     hours.push(h);
@@ -51,10 +66,7 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
       const slotStartMs = new Date(year, month - 1, day, hour, 0, 0, 0).getTime();
       const slotEndMs = slotStartMs + 3600000;
 
-      // Don't calculate future hours that haven't started yet
-      if (slotStartMs > nowMs) {
-        return "";
-      }
+      if (slotStartMs > nowMs) return "";
 
       const effectiveEndMs = Math.min(slotEndMs, nowMs);
       let laborDollars = 0;
@@ -71,17 +83,34 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
         if (overlapEnd > overlapStart) {
           let workedMs = overlapEnd - overlapStart;
 
-          // Subtract active break overlap if currently on break
-          if (s.breakStart) {
-            const bStart = new Date(s.breakStart).getTime();
-            const bOverlapStart = Math.max(bStart, overlapStart);
-            const bOverlapEnd = Math.min(nowMs, overlapEnd);
-            if (bOverlapEnd > bOverlapStart) {
-              workedMs = Math.max(0, workedMs - (bOverlapEnd - bOverlapStart));
+          const breakWindows = extractCompletedBreakWindows(s);
+          let accountedBreakMs = 0;
+
+          for (const bw of breakWindows) {
+            const bStart = Math.max(bw.start, overlapStart);
+            const bEnd = Math.min(bw.end, overlapEnd);
+            if (bEnd > bStart) {
+              workedMs = Math.max(0, workedMs - (bEnd - bStart));
+              accountedBreakMs += bw.end - bw.start;
             }
           }
 
-          if (workedMs > 0) {
+          if (s.breakStart) {
+            const bStart = Math.max(new Date(s.breakStart).getTime(), overlapStart);
+            const bEnd = Math.min(nowMs, overlapEnd);
+            if (bEnd > bStart) {
+              workedMs = Math.max(0, workedMs - (bEnd - bStart));
+            }
+          }
+
+          const totalStoredBreakMs = Number(s.totalBreakMinutes || 0) * 60000;
+          if (breakWindows.length === 0 && totalStoredBreakMs > accountedBreakMs && outMs > inMs) {
+            const shiftGrossMs = outMs - inMs;
+            const shareOfShift = (overlapEnd - overlapStart) / shiftGrossMs;
+            workedMs = Math.max(0, workedMs - totalStoredBreakMs * shareOfShift);
+          }
+
+          if (workedMs > 60000) {
             const hrs = workedMs / 3600000;
             staffCount += 1;
             laborHours += hrs;
