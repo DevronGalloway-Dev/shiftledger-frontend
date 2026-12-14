@@ -18,6 +18,7 @@ import {
   updateLaborAnalytics,
   type ShiftFilter,
 } from "./ui/dashboardUI";
+import { renderHourlyBreakdown } from "./ui/hourlyLabor";
 import type { ShiftPunch } from "./types/shift";
 
 let allShifts: ShiftPunch[] = [];
@@ -30,11 +31,23 @@ function toLocalDatetimeInputValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function getTodayDateString(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function getSelectedHourlyDate(): string {
+  const picker = document.querySelector<HTMLInputElement>("#hourly-date-picker");
+  return picker?.value || getTodayDateString();
+}
+
 async function loadAndRender(): Promise<void> {
   try {
     clearError();
     allShifts = await fetchShifts();
     renderDashboard(allShifts, activeFilter, showArchived);
+    renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to load shifts");
   }
@@ -73,6 +86,14 @@ function init(): void {
   const storeSub = document.querySelector<HTMLElement>(".sub");
   if (storeSub) {
     storeSub.textContent = `Store ID: ${getStoreId()} • Weekly Timecard & Shift Labor Control`;
+  }
+
+  const hourlyDatePicker = document.querySelector<HTMLInputElement>("#hourly-date-picker");
+  if (hourlyDatePicker) {
+    hourlyDatePicker.value = getTodayDateString();
+    hourlyDatePicker.addEventListener("change", () => {
+      renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
+    });
   }
 
   document.querySelector<HTMLFormElement>("#clock-in-form")?.addEventListener("submit", async (e) => {
@@ -155,6 +176,7 @@ function init(): void {
   });
   document.querySelector("#target-labor-input")?.addEventListener("input", () => {
     updateLaborAnalytics(allShifts, activeFilter, showArchived);
+    renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
   });
 
   const refreshBtn = document.querySelector<HTMLButtonElement>("#refresh-btn");
