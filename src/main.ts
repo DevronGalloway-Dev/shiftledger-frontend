@@ -60,7 +60,7 @@ async function runAction(fn: () => Promise<unknown>): Promise<void> {
 }
 
 function init(): void {
-  const storeSub = document.querySelector<HTMLElement>("header p");
+  const storeSub = Array.from(document.querySelectorAll<HTMLElement>("p, div, span")).find((el) => el.children.length === 0 && el.textContent?.includes("Store ID: graham-store-01")) || null;
   if (storeSub) {
     storeSub.textContent = `Store ID: ${getStoreId()} • Weekly Timecard & Shift Labor Control`;
   }
