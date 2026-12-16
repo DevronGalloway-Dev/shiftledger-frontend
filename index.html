@@ -189,6 +189,56 @@
       </form>
     </dialog>
 
+    <dialog id="admin-onboard-modal" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:12px;padding:1.25rem;max-width:440px;width:92%;">
+      <form id="admin-onboard-form" method="dialog" style="display:flex;flex-direction:column;gap:0.8rem;">
+        <h3 style="margin:0;font-size:1.1rem;">Provision New ShiftLedger Account</h3>
+        <p class="sub" style="margin:0;">Create a $9/mo Manager Pro or $49/mo Business Kiosk workspace</p>
+
+        <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.85rem;">
+          <span>Master Admin Secret</span>
+          <input id="admin-secret-input" type="password" placeholder="SHIFTLEDGER-ADMIN-2026" required style="padding:0.6rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.85rem;">
+          <span>Account Type</span>
+          <select id="admin-plan-select" style="padding:0.6rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
+            <option value="BIZ">Business Kiosk ($49/mo)</option>
+            <option value="MGR">Shift Manager Pro ($9/mo)</option>
+          </select>
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.85rem;">
+          <span>Business or Manager Display Name</span>
+          <input id="admin-name-input" type="text" placeholder="e.g., Mebane Family Diner" required style="padding:0.6rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        </label>
+
+        <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.85rem;">
+          <span>Workspace Slug (lowercase, no spaces)</span>
+          <input id="admin-slug-input" type="text" placeholder="e.g., mebane-diner or mgr-alex" required style="padding:0.6rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+        </label>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;">
+          <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.85rem;">
+            <span>Access Key (4+ chars)</span>
+            <input id="admin-key-input" type="text" placeholder="e.g., mebane99" required style="padding:0.6rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+          </label>
+          <label style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.85rem;">
+            <span>4-Digit Manager PIN</span>
+            <input id="admin-pin-input" type="text" inputmode="numeric" maxlength="4" placeholder="7391" required style="padding:0.6rem;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+          </label>
+        </div>
+
+        <div id="admin-result-box" style="display:none;padding:0.65rem;border-radius:8px;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;font-size:0.8rem;word-break:break-all;"></div>
+
+        <div style="display:flex;gap:0.6rem;justify-content:flex-end;margin-top:0.25rem;">
+          <button type="button" id="admin-close-btn" style="background:#475569;color:#f8fafc;">Close</button>
+          <button type="submit" style="background:#10b981;color:#052e16;font-weight:700;">Create &amp; Get Link</button>
+        </div>
+      </form>
+    </dialog>
+
+
+
 
 </body>
 </html>

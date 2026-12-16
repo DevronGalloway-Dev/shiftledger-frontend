@@ -118,3 +118,22 @@ export function fixMissedPunch(
   });
 }
 
+export function registerNewStore(payload: {
+  adminSecret: string;
+  tenantId: string;
+  businessName: string;
+  accessKey: string;
+  managerPin: string;
+}): Promise<{ tenantId: string; businessName: string; status: string }> {
+  return safeFetch<{ tenantId: string; businessName: string; status: string }>(
+    `${BASE_URL}/admin/register-store`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+
+

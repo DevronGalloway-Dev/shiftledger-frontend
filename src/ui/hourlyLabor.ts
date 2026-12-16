@@ -56,8 +56,9 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
   const savedSales = loadHourlySales(selectedDateStr);
   const nowMs = Date.now();
 
+  // Full 24-hour window: 12:00 AM (0) through 11:00 PM (23), always visible
   const hours: number[] = [];
-  for (let h = 6; h <= 23; h++) {
+  for (let h = 0; h <= 23; h++) {
     hours.push(h);
   }
 
@@ -65,56 +66,56 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
     .map((hour) => {
       const slotStartMs = new Date(year, month - 1, day, hour, 0, 0, 0).getTime();
       const slotEndMs = slotStartMs + 3600000;
-
-      if (slotStartMs > nowMs) return "";
-
       const effectiveEndMs = Math.min(slotEndMs, nowMs);
+
       let laborDollars = 0;
       let laborHours = 0;
       let staffCount = 0;
 
-      for (const s of shifts) {
-        const inMs = new Date(s.clockIn).getTime();
-        const outMs = s.clockOut ? new Date(s.clockOut).getTime() : nowMs;
+      if (slotStartMs <= nowMs) {
+        for (const s of shifts) {
+          const inMs = new Date(s.clockIn).getTime();
+          const outMs = s.clockOut ? new Date(s.clockOut).getTime() : nowMs;
 
-        const overlapStart = Math.max(inMs, slotStartMs);
-        const overlapEnd = Math.min(outMs, effectiveEndMs);
+          const overlapStart = Math.max(inMs, slotStartMs);
+          const overlapEnd = Math.min(outMs, effectiveEndMs);
 
-        if (overlapEnd > overlapStart) {
-          let workedMs = overlapEnd - overlapStart;
+          if (overlapEnd > overlapStart) {
+            let workedMs = overlapEnd - overlapStart;
 
-          const breakWindows = extractCompletedBreakWindows(s);
-          let accountedBreakMs = 0;
+            const breakWindows = extractCompletedBreakWindows(s);
+            let accountedBreakMs = 0;
 
-          for (const bw of breakWindows) {
-            const bStart = Math.max(bw.start, overlapStart);
-            const bEnd = Math.min(bw.end, overlapEnd);
-            if (bEnd > bStart) {
-              workedMs = Math.max(0, workedMs - (bEnd - bStart));
-              accountedBreakMs += bw.end - bw.start;
+            for (const bw of breakWindows) {
+              const bStart = Math.max(bw.start, overlapStart);
+              const bEnd = Math.min(bw.end, overlapEnd);
+              if (bEnd > bStart) {
+                workedMs = Math.max(0, workedMs - (bEnd - bStart));
+                accountedBreakMs += bw.end - bw.start;
+              }
             }
-          }
 
-          if (s.breakStart) {
-            const bStart = Math.max(new Date(s.breakStart).getTime(), overlapStart);
-            const bEnd = Math.min(nowMs, overlapEnd);
-            if (bEnd > bStart) {
-              workedMs = Math.max(0, workedMs - (bEnd - bStart));
+            if (s.breakStart) {
+              const bStart = Math.max(new Date(s.breakStart).getTime(), overlapStart);
+              const bEnd = Math.min(nowMs, overlapEnd);
+              if (bEnd > bStart) {
+                workedMs = Math.max(0, workedMs - (bEnd - bStart));
+              }
             }
-          }
 
-          const totalStoredBreakMs = Number(s.totalBreakMinutes || 0) * 60000;
-          if (breakWindows.length === 0 && totalStoredBreakMs > accountedBreakMs && outMs > inMs) {
-            const shiftGrossMs = outMs - inMs;
-            const shareOfShift = (overlapEnd - overlapStart) / shiftGrossMs;
-            workedMs = Math.max(0, workedMs - totalStoredBreakMs * shareOfShift);
-          }
+            const totalStoredBreakMs = Number(s.totalBreakMinutes || 0) * 60000;
+            if (breakWindows.length === 0 && totalStoredBreakMs > accountedBreakMs && outMs > inMs) {
+              const shiftGrossMs = outMs - inMs;
+              const shareOfShift = (overlapEnd - overlapStart) / shiftGrossMs;
+              workedMs = Math.max(0, workedMs - totalStoredBreakMs * shareOfShift);
+            }
 
-          if (workedMs > 60000) {
-            const hrs = workedMs / 3600000;
-            staffCount += 1;
-            laborHours += hrs;
-            laborDollars += hrs * Number(s.hourlyRate || 0);
+            if (workedMs > 60000) {
+              const hrs = workedMs / 3600000;
+              staffCount += 1;
+              laborHours += hrs;
+              laborDollars += hrs * Number(s.hourlyRate || 0);
+            }
           }
         }
       }
