@@ -60,7 +60,7 @@ async function runAction(fn: () => Promise<unknown>): Promise<void> {
 }
 
 function init(): void {
-  const storeSub = document.querySelector<HTMLElement>(".sub");
+  const storeSub = document.querySelector<HTMLElement>("#store-header-sub");
   if (storeSub) {
     storeSub.textContent = `Store ID: ${getStoreId()} • Weekly Timecard & Shift Labor Control`;
   }
