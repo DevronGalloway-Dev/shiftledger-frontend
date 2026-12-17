@@ -56,13 +56,16 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
   const savedSales = loadHourlySales(selectedDateStr);
   const nowMs = Date.now();
 
-  // Full 24-hour window: 12:00 AM (0) through 11:00 PM (23), always visible
+  let dailyTotalLaborDollars = 0;
+  let dailyTotalLaborHours = 0;
+  let dailyTotalSales = 0;
+
   const hours: number[] = [];
   for (let h = 0; h <= 23; h++) {
     hours.push(h);
   }
 
-  tbody.innerHTML = hours
+  const rowsHtml = hours
     .map((hour) => {
       const slotStartMs = new Date(year, month - 1, day, hour, 0, 0, 0).getTime();
       const slotEndMs = slotStartMs + 3600000;
@@ -120,7 +123,11 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
         }
       }
 
-      const sales = savedSales[hour] || 0;
+      const sales = Number(savedSales[hour] || 0);
+      dailyTotalLaborDollars += laborDollars;
+      dailyTotalLaborHours += laborHours;
+      dailyTotalSales += sales;
+
       const pctText = sales > 0 ? `${((laborDollars / sales) * 100).toFixed(1)}%` : "—";
       const pctColor =
         sales > 0
@@ -138,6 +145,7 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
           <td style="padding:0.45rem 0.4rem;">
             <input
               type="number"
+              step="0.01"
               class="hourly-sales-cell"
               data-hour="${hour}"
               value="${sales > 0 ? sales : ""}"
@@ -152,13 +160,77 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
     })
     .join("");
 
+  const totalPctText =
+    dailyTotalSales > 0 ? `${((dailyTotalLaborDollars / dailyTotalSales) * 100).toFixed(1)}%` : "—";
+  const totalPctColor =
+    dailyTotalSales > 0
+      ? (dailyTotalLaborDollars / dailyTotalSales) * 100 <= targetPct
+        ? "#34d399"
+        : "#f87171"
+      : "#94a3b8";
+  const totalSplhText =
+    dailyTotalSales > 0 && dailyTotalLaborHours > 0
+      ? `$${(dailyTotalSales / dailyTotalLaborHours).toFixed(0)}/hr`
+      : "—";
+
+  const totalRowHtml = `
+    <tr id="hourly-daily-total-row" style="background:#0f172a; border-top:2px solid #3b82f6; font-weight:700;">
+      <td style="padding:0.65rem 0.4rem; color:#93c5fd;">TOTAL</td>
+      <td style="padding:0.65rem 0.4rem; color:#cbd5e1;">${dailyTotalLaborHours.toFixed(1)}h</td>
+      <td style="padding:0.65rem 0.4rem; color:#f8fafc;">$${dailyTotalLaborDollars.toFixed(2)}</td>
+      <td id="hourly-total-sales-cell" style="padding:0.65rem 0.4rem; color:#34d399;">$${dailyTotalSales.toFixed(2)}</td>
+      <td id="hourly-total-pct-cell" style="padding:0.65rem 0.4rem; color:${totalPctColor};">${totalPctText}</td>
+      <td id="hourly-total-splh-cell" style="padding:0.65rem 0.4rem; color:#cbd5e1;">${totalSplhText}</td>
+    </tr>
+  `;
+
+  tbody.innerHTML = rowsHtml + totalRowHtml;
+
   tbody.querySelectorAll<HTMLInputElement>(".hourly-sales-cell").forEach((input) => {
-    input.addEventListener("change", () => {
+    input.addEventListener("input", () => {
       const hr = Number(input.dataset.hour);
       const val = Number(input.value || 0);
       saveHourlySale(selectedDateStr, hr, val);
-      renderHourlyBreakdown(shifts, selectedDateStr);
+
+      const updatedSales = loadHourlySales(selectedDateStr);
+      const newTotalSales = Object.values(updatedSales).reduce((sum, v) => sum + Number(v || 0), 0);
+
+      const row = input.closest("tr");
+      const laborCellText = row?.children[2]?.textContent?.replace("$", "") || "0";
+      const rowLabor = Number(laborCellText);
+      const pctCell = row?.children[4] as HTMLElement | undefined;
+      if (pctCell) {
+        if (val > 0) {
+          const pct = (rowLabor / val) * 100;
+          pctCell.textContent = `${pct.toFixed(1)}%`;
+          pctCell.style.color = pct <= targetPct ? "#34d399" : "#f87171";
+        } else {
+          pctCell.textContent = "—";
+          pctCell.style.color = "#94a3b8";
+        }
+      }
+
+      const totalSalesCell = document.querySelector<HTMLElement>("#hourly-total-sales-cell");
+      const totalPctCell = document.querySelector<HTMLElement>("#hourly-total-pct-cell");
+      const totalSplhCell = document.querySelector<HTMLElement>("#hourly-total-splh-cell");
+
+      if (totalSalesCell) totalSalesCell.textContent = `$${newTotalSales.toFixed(2)}`;
+      if (totalPctCell) {
+        if (newTotalSales > 0) {
+          const totalPct = (dailyTotalLaborDollars / newTotalSales) * 100;
+          totalPctCell.textContent = `${totalPct.toFixed(1)}%`;
+          totalPctCell.style.color = totalPct <= targetPct ? "#34d399" : "#f87171";
+        } else {
+          totalPctCell.textContent = "—";
+          totalPctCell.style.color = "#94a3b8";
+        }
+      }
+      if (totalSplhCell) {
+        totalSplhCell.textContent =
+          newTotalSales > 0 && dailyTotalLaborHours > 0
+            ? `$${(newTotalSales / dailyTotalLaborHours).toFixed(0)}/hr`
+            : "—";
+      }
     });
   });
 }
-
