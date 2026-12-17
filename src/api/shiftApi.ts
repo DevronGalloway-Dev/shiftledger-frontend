@@ -23,10 +23,20 @@ export function getStoreKey(): string {
   return localStorage.getItem("shiftledger_store_key") || "";
 }
 
+export function getDeviceId(): string {
+  let id = localStorage.getItem("shiftledger_device_id");
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem("shiftledger_device_id", id);
+  }
+  return id;
+}
+
 function storeHeaders(includeJson = false): Record<string, string> {
   const headers: Record<string, string> = {
     "X-Tenant-Id": getStoreId(),
     "X-Store-Key": getStoreKey(),
+    "X-Device-Id": getDeviceId(),
   };
   if (includeJson) {
     headers["Content-Type"] = "application/json";
@@ -66,6 +76,23 @@ export function verifyStoreManagerPin(managerPin: string): Promise<{ valid: bool
     headers: storeHeaders(true),
     body: JSON.stringify({ managerPin }),
   });
+}
+
+export function registerNewStore(payload: {
+  adminSecret: string;
+  tenantId: string;
+  businessName: string;
+  accessKey: string;
+  managerPin: string;
+}): Promise<{ tenantId: string; businessName: string; status: string }> {
+  return safeFetch<{ tenantId: string; businessName: string; status: string }>(
+    `${BASE_URL}/admin/register-store`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
 export function fetchShifts(): Promise<ShiftPunch[]> {
@@ -117,23 +144,3 @@ export function fixMissedPunch(
     body: JSON.stringify({ correctedClockOut, managerNote, managerPin }),
   });
 }
-
-export function registerNewStore(payload: {
-  adminSecret: string;
-  tenantId: string;
-  businessName: string;
-  accessKey: string;
-  managerPin: string;
-}): Promise<{ tenantId: string; businessName: string; status: string }> {
-  return safeFetch<{ tenantId: string; businessName: string; status: string }>(
-    `${BASE_URL}/admin/register-store`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }
-  );
-}
-
-
-
