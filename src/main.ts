@@ -21,6 +21,7 @@ import {
 } from "./ui/dashboardUI";
 import { renderHourlyBreakdown } from "./ui/hourlyLabor";
 import { renderPeriodRollup } from "./ui/periodRollup";
+import { renderCrewRoster, saveCrewMember } from "./ui/crewRoster";
 import { initModals, openFixModal } from "./ui/modals";
 import type { ShiftPunch } from "./types/shift";
 
@@ -46,6 +47,7 @@ async function loadAndRender(): Promise<void> {
     renderDashboard(allShifts, activeFilter, showArchived);
     renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
  renderPeriodRollup(allShifts);
+ renderCrewRoster(allShifts, (name, rate) => runAction(() => clockInEmployee(name, rate)));
  renderPeriodRollup(allShifts);
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to load shifts");
@@ -92,7 +94,8 @@ function init(): void {
     const rate = Number(rateInput?.value || 0);
     if (!name || rate <= 0) return;
 
-    await runAction(() => clockInEmployee(name, rate));
+    saveCrewMember(name, rate);
+ await runAction(() => clockInEmployee(name, rate));
     if (nameInput) nameInput.value = "";
   });
 
@@ -192,7 +195,19 @@ function init(): void {
     renderDashboard(allShifts, activeFilter, showArchived);
   });
 
-  initModals(loadAndRender);
+  document.querySelector("#add-roster-btn")?.addEventListener("click", () => {
+ const nameInput = document.querySelector<HTMLInputElement>("#emp-name");
+ const rateInput = document.querySelector<HTMLInputElement>("#emp-rate");
+ const name = nameInput?.value.trim() || "";
+ const rate = Number(rateInput?.value || 0);
+ if (!name || rate <= 0) return;
+ saveCrewMember(name, rate);
+ if (nameInput) nameInput.value = "";
+ if (rateInput) rateInput.value = "";
+ renderCrewRoster(allShifts, (n, r) => runAction(() => clockInEmployee(n, r)));
+ });
+
+ initModals(loadAndRender);
   syncArchiveUi();
   loadAndRender();
 }
