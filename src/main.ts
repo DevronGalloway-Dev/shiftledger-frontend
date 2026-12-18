@@ -24,6 +24,7 @@ import { renderHourlyBreakdown } from "./ui/hourlyLabor";
 import { renderPeriodRollup } from "./ui/periodRollup";
 import { renderCrewRoster, saveCrewMember } from "./ui/crewRoster";
 import { initModals, openFixModal } from "./ui/modals";
+import { initCashCalculator } from "./ui/cashCalculator";
 import type { ShiftPunch } from "./types/shift";
 
 let allShifts: ShiftPunch[] = [];
@@ -222,6 +223,7 @@ function init(): void {
  });
 
  initModals(loadAndRender);
+ initCashCalculator();
   syncArchiveUi();
   loadAndRender();
 }
