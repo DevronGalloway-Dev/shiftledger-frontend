@@ -20,6 +20,7 @@ import {
   type ShiftFilter,
 } from "./ui/dashboardUI";
 import { renderHourlyBreakdown } from "./ui/hourlyLabor";
+import { renderPeriodRollup } from "./ui/periodRollup";
 import { initModals, openFixModal } from "./ui/modals";
 import type { ShiftPunch } from "./types/shift";
 
@@ -44,6 +45,8 @@ async function loadAndRender(): Promise<void> {
     allShifts = await fetchShifts();
     renderDashboard(allShifts, activeFilter, showArchived);
     renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
+ renderPeriodRollup(allShifts);
+ renderPeriodRollup(allShifts);
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to load shifts");
   }

@@ -1,4 +1,5 @@
 import { getStoreId } from "../api/shiftApi";
+import { renderPeriodRollup } from "./periodRollup";
 import type { ShiftPunch } from "../types/shift";
 
 function salesStorageKey(dateStr: string): string {
@@ -191,6 +192,7 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
       const hr = Number(input.dataset.hour);
       const val = Number(input.value || 0);
       saveHourlySale(selectedDateStr, hr, val);
+ renderPeriodRollup(shifts);
 
       const updatedSales = loadHourlySales(selectedDateStr);
       const newTotalSales = Object.values(updatedSales).reduce((sum, v) => sum + Number(v || 0), 0);
