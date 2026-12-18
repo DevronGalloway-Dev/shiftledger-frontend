@@ -144,3 +144,24 @@ export function fixMissedPunch(
     body: JSON.stringify({ correctedClockOut, managerNote, managerPin }),
   });
 }
+
+export function createStripeCheckout(payload: {
+  displayName: string;
+  email: string;
+  managerPin: string;
+}): Promise<{ checkoutUrl: string }> {
+  return safeFetch<{ checkoutUrl: string }>(`${API_ROOT}/api/billing/create-checkout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function checkStripeSessionStatus(sessionId: string): Promise<{
+  status: "PENDING" | "READY";
+  tenantId?: string;
+  accessKey?: string;
+  businessName?: string;
+}> {
+  return safeFetch(`${API_ROOT}/api/billing/session-status?session_id=${encodeURIComponent(sessionId)}`);
+}
