@@ -165,3 +165,18 @@ export function checkStripeSessionStatus(sessionId: string): Promise<{
 }> {
   return safeFetch(`${API_ROOT}/api/billing/session-status?session_id=${encodeURIComponent(sessionId)}`);
 }
+
+export function fetchCloudSales(sinceDate: string): Promise<Record<string, Record<number, number>>> {
+  return safeFetch<Record<string, Record<number, number>>>(
+    `${API_ROOT}/api/sales?since=${encodeURIComponent(sinceDate)}`,
+    { headers: storeHeaders() }
+  );
+}
+
+export function saveCloudHourlySale(saleDate: string, saleHour: number, amount: number): Promise<{ status: string }> {
+  return safeFetch<{ status: string }>(`${API_ROOT}/api/sales`, {
+    method: "POST",
+    headers: storeHeaders(true),
+    body: JSON.stringify({ saleDate, saleHour, amount }),
+  });
+}

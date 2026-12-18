@@ -1,4 +1,5 @@
-import { getStoreId } from "../api/shiftApi";
+import { getStoreId, saveCloudHourlySale } from "../api/shiftApi";
+const syncTimers: Record<string, number> = {};
 import { renderPeriodRollup } from "./periodRollup";
 import type { ShiftPunch } from "../types/shift";
 
@@ -22,6 +23,11 @@ function saveHourlySale(dateStr: string, hour: number, amount: number): void {
     delete current[hour];
   }
   localStorage.setItem(salesStorageKey(dateStr), JSON.stringify(current));
+ const timerKey = `${dateStr}_${hour}`;
+ window.clearTimeout(syncTimers[timerKey]);
+ syncTimers[timerKey] = window.setTimeout(() => {
+ saveCloudHourlySale(dateStr, hour, amount).catch(() => {});
+ }, 400);
 }
 
 function formatHourLabel(hour: number): string {

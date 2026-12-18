@@ -1,5 +1,6 @@
 import {
   fetchShifts,
+ fetchCloudSales,
   fetchStoreInfo,
   verifyStoreManagerPin,
   clockInEmployee,
@@ -45,7 +46,20 @@ async function loadAndRender(): Promise<void> {
     clearError();
     allShifts = await fetchShifts();
     renderDashboard(allShifts, activeFilter, showArchived);
-    renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
+    const now = new Date();
+ const pad = (n: number) => String(n).padStart(2, "0");
+ const monthStartStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+ fetchCloudSales(monthStartStr)
+ .then((byDate) => {
+ const sid = getStoreId();
+ for (const [dStr, hoursMap] of Object.entries(byDate)) {
+ localStorage.setItem(`shiftledger_hourly_sales_${sid}_${dStr}`, JSON.stringify(hoursMap));
+ }
+ renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
+ renderPeriodRollup(allShifts);
+ })
+ .catch(() => {});
+ renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
  renderPeriodRollup(allShifts);
  renderCrewRoster(allShifts, (name, rate) => runAction(() => clockInEmployee(name, rate)));
  renderPeriodRollup(allShifts);
