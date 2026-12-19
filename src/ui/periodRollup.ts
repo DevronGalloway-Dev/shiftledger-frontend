@@ -15,6 +15,17 @@ function getSalesForDate(storeId: string, dateStr: string): number {
   }
 }
 
+function getSvcValuesForDate(storeId: string, dateStr: string): number[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`shiftledger_hourly_svc_${storeId}_${dateStr}`) || "{}");
+    return Object.values(raw)
+      .map(Number)
+      .filter((v) => v > 0);
+  } catch {
+    return [];
+  }
+}
+
 function calculateShiftLabor(s: ShiftPunch, nowMs: number): { dollars: number; hours: number } {
   if (s.clockOut) {
     return {
@@ -37,17 +48,13 @@ export function renderPeriodRollup(shifts: ShiftPunch[]): void {
 
   const storeId = getStoreId();
   const targetPct = Number(document.querySelector<HTMLInputElement>("#target-labor-input")?.value || 22);
+  const targetSvc = Number(document.querySelector<HTMLInputElement>("#target-svc-input")?.value || 60);
   const now = new Date();
   const nowMs = now.getTime();
 
-  // 1. Today boundaries
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-
-  // 2. Week boundaries (Sunday 00:00 -> Saturday 23:59)
   const weekStart = new Date(todayStart);
   weekStart.setDate(todayStart.getDate() - todayStart.getDay());
-
-  // 3. Month boundaries (1st of month -> today)
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
 
   const periods = [
@@ -58,15 +65,17 @@ export function renderPeriodRollup(shifts: ShiftPunch[]): void {
 
   tbody.innerHTML = periods
     .map((p) => {
-      // Sum all saved hourly sales from p.start through today
       let sales = 0;
+      const allSvcTimes: number[] = [];
       const cursor = new Date(p.start);
+
       while (cursor <= todayStart) {
-        sales += getSalesForDate(storeId, toDateStr(cursor));
+        const dStr = toDateStr(cursor);
+        sales += getSalesForDate(storeId, dStr);
+        allSvcTimes.push(...getSvcValuesForDate(storeId, dStr));
         cursor.setDate(cursor.getDate() + 1);
       }
 
-      // Sum all shift labor from p.start onward
       let laborDollars = 0;
       let laborHours = 0;
       for (const s of shifts) {
@@ -87,6 +96,13 @@ export function renderPeriodRollup(shifts: ShiftPunch[]): void {
           : "#94a3b8";
       const splhText = sales > 0 && laborHours > 0 ? `$${(sales / laborHours).toFixed(0)}/hr` : "—";
 
+      const avgSvc =
+        allSvcTimes.length > 0
+          ? allSvcTimes.reduce((a, b) => a + b, 0) / allSvcTimes.length
+          : 0;
+      const svcText = avgSvc > 0 ? `${avgSvc.toFixed(0)}s` : "—";
+      const svcColor = avgSvc > 0 ? (avgSvc <= targetSvc ? "#34d399" : "#f87171") : "#94a3b8";
+
       return `
         <tr style="border-bottom:1px solid #1e293b;">
           <td style="padding:0.5rem 0.4rem; font-weight:700; color:#f8fafc;">${p.label}</td>
@@ -95,6 +111,7 @@ export function renderPeriodRollup(shifts: ShiftPunch[]): void {
           <td style="padding:0.5rem 0.4rem; color:#cbd5e1;">${laborHours.toFixed(1)}h</td>
           <td style="padding:0.5rem 0.4rem; font-weight:700; color:${pctColor};">${pctText}</td>
           <td style="padding:0.5rem 0.4rem; color:#cbd5e1;">${splhText}</td>
+          <td style="padding:0.5rem 0.4rem; font-weight:700; color:${svcColor};">${svcText}</td>
         </tr>
       `;
     })

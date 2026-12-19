@@ -171,6 +171,7 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
       const hr = Number(input.dataset.hour);
       const sec = Number(input.value || 0);
       saveHourlySvc(selectedDateStr, hr, sec);
+ renderPeriodRollup(shifts);
       input.style.color = sec > 0 ? (sec <= targetSvc ? "#34d399" : "#f87171") : "#f8fafc";
 
       const newAvg = calcAvgServiceTime(loadHourlySvc(selectedDateStr));
