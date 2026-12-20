@@ -1,4 +1,5 @@
 import { getStoreId } from "../api/shiftApi";
+import { getHourEffectiveSvc, loadHourlySvc } from "./hourlyStorage";
 import type { ShiftPunch } from "../types/shift";
 
 function toDateStr(d: Date): string {
@@ -15,15 +16,9 @@ function getSalesForDate(storeId: string, dateStr: string): number {
   }
 }
 
-function getSvcValuesForDate(storeId: string, dateStr: string): number[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(`shiftledger_hourly_svc_${storeId}_${dateStr}`) || "{}");
-    return Object.values(raw)
-      .map(Number)
-      .filter((v) => v > 0);
-  } catch {
-    return [];
-  }
+function getSvcValuesForDate(_storeId: string, dateStr: string): number[] {
+ const map = loadHourlySvc(dateStr);
+ return Object.values(map).map((e) => getHourEffectiveSvc(e)).filter((v) => v > 0);
 }
 
 function calculateShiftLabor(s: ShiftPunch, nowMs: number): { dollars: number; hours: number } {

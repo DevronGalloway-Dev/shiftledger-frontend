@@ -1,6 +1,8 @@
 import type { ShiftPunch } from "../types/shift";
+import { calcHourSlotLabor } from "./hourlyCalc";
 import {
   calcAvgServiceTime,
+  getHourEffectiveSvc,
   loadHourlySales,
   loadHourlySvc,
   saveHourlySale,
@@ -12,21 +14,6 @@ function formatHourLabel(hour: number): string {
   const suffix = hour >= 12 ? "PM" : "AM";
   const h12 = hour % 12 === 0 ? 12 : hour % 12;
   return `${h12}:00 ${suffix}`;
-}
-
-function extractCompletedBreakWindows(s: ShiftPunch): Array<{ start: number; end: number }> {
-  const windows: Array<{ start: number; end: number }> = [];
-  if (!s.auditNote) return windows;
-  const regex = /\[([0-9T:.\-+Z]+)\|[^\]]*?([0-9T:.\-+Z]+)\]/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(s.auditNote)) !== null) {
-    const start = new Date(match[1]).getTime();
-    const end = new Date(match[2]).getTime();
-    if (!Number.isNaN(start) && !Number.isNaN(end) && end > start) {
-      windows.push({ start, end });
-    }
-  }
-  return windows;
 }
 
 export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: string): void {
@@ -48,62 +35,17 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
 
   const rowsHtml = Array.from({ length: 24 }, (_, hour) => {
     const slotStartMs = new Date(year, month - 1, day, hour, 0, 0, 0).getTime();
-    const effectiveEndMs = Math.min(slotStartMs + 3600000, nowMs);
-
-    let laborDollars = 0;
-    let laborHours = 0;
-    let staffCount = 0;
-
-    if (slotStartMs <= nowMs) {
-      for (const s of shifts) {
-        const inMs = new Date(s.clockIn).getTime();
-        const outMs = s.clockOut ? new Date(s.clockOut).getTime() : nowMs;
-        const overlapStart = Math.max(inMs, slotStartMs);
-        const overlapEnd = Math.min(outMs, effectiveEndMs);
-
-        if (overlapEnd > overlapStart) {
-          let workedMs = overlapEnd - overlapStart;
-          const breakWindows = extractCompletedBreakWindows(s);
-          let accountedBreakMs = 0;
-
-          for (const bw of breakWindows) {
-            const bStart = Math.max(bw.start, overlapStart);
-            const bEnd = Math.min(bw.end, overlapEnd);
-            if (bEnd > bStart) {
-              workedMs = Math.max(0, workedMs - (bEnd - bStart));
-              accountedBreakMs += bw.end - bw.start;
-            }
-          }
-
-          if (s.breakStart) {
-            const bStart = Math.max(new Date(s.breakStart).getTime(), overlapStart);
-            const bEnd = Math.min(nowMs, overlapEnd);
-            if (bEnd > bStart) workedMs = Math.max(0, workedMs - (bEnd - bStart));
-          }
-
-          const totalStoredBreakMs = Number(s.totalBreakMinutes || 0) * 60000;
-          if (breakWindows.length === 0 && totalStoredBreakMs > accountedBreakMs && outMs > inMs) {
-            const shareOfShift = (overlapEnd - overlapStart) / (outMs - inMs);
-            workedMs = Math.max(0, workedMs - totalStoredBreakMs * shareOfShift);
-          }
-
-          if (workedMs > 60000) {
-            const hrs = workedMs / 3600000;
-            staffCount += 1;
-            laborHours += hrs;
-            laborDollars += hrs * Number(s.hourlyRate || 0);
-          }
-        }
-      }
-    }
+    const { laborDollars, laborHours, staffCount } = calcHourSlotLabor(shifts, slotStartMs, nowMs);
 
     const sales = Number(savedSales[hour] || 0);
-    const svcSec = Number(savedSvc[hour] || 0);
+    const svcEntry = savedSvc[hour] || { w1: 0, w2: 0 };
+    const effSvc = getHourEffectiveSvc(svcEntry);
+
     totalLaborDollars += laborDollars;
     totalLaborHours += laborHours;
     totalSales += sales;
 
-    const svcColor = svcSec > 0 ? (svcSec <= targetSvc ? "#34d399" : "#f87171") : "#f8fafc";
+    const svcColor = effSvc > 0 ? (effSvc <= targetSvc ? "#34d399" : "#f87171") : "#94a3b8";
     const pctText = sales > 0 ? `${((laborDollars / sales) * 100).toFixed(1)}%` : "—";
     const pctColor = sales > 0 ? ((laborDollars / sales) * 100 <= targetPct ? "#34d399" : "#f87171") : "#94a3b8";
     const splhText = sales > 0 && laborHours > 0 ? `$${(sales / laborHours).toFixed(0)}/hr` : "—";
@@ -112,8 +54,14 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
       <td style="padding:0.45rem 0.4rem;font-weight:600;white-space:nowrap;">${formatHourLabel(hour)}</td>
       <td style="padding:0.45rem 0.4rem;">${staffCount}</td>
       <td style="padding:0.45rem 0.4rem;font-weight:600;">$${laborDollars.toFixed(2)}</td>
-      <td style="padding:0.45rem 0.4rem;"><input type="number" step="0.01" class="hourly-sales-cell" data-hour="${hour}" value="${sales > 0 ? sales : ""}" placeholder="0" style="width:74px;padding:0.35rem 0.45rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:0.85rem;" /></td>
-      <td style="padding:0.45rem 0.4rem;"><input type="number" min="0" class="hourly-svc-cell" data-hour="${hour}" value="${svcSec > 0 ? svcSec : ""}" placeholder="sec" style="width:62px;padding:0.35rem 0.45rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:${svcColor};font-weight:700;font-size:0.85rem;" /></td>
+      <td style="padding:0.45rem 0.4rem;"><input type="number" step="0.01" class="hourly-sales-cell" data-hour="${hour}" value="${sales > 0 ? sales : ""}" placeholder="0" style="width:72px;padding:0.35rem 0.4rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:0.85rem;" /></td>
+      <td style="padding:0.45rem 0.4rem;white-space:nowrap;">
+        <div style="display:inline-flex;align-items:center;gap:0.25rem;">
+          <input type="number" min="0" class="hourly-svc-w1" data-hour="${hour}" value="${svcEntry.w1 > 0 ? svcEntry.w1 : ""}" placeholder="W1" title="Window 1 (sec)" style="width:46px;padding:0.35rem 0.3rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:0.82rem;" />
+          <input type="number" min="0" class="hourly-svc-w2" data-hour="${hour}" value="${svcEntry.w2 > 0 ? svcEntry.w2 : ""}" placeholder="W2" title="Window 2 (optional)" style="width:46px;padding:0.35rem 0.3rem;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:0.82rem;" />
+          <span class="hourly-svc-avg" style="font-size:0.78rem;font-weight:700;color:${svcColor};min-width:34px;">${effSvc > 0 ? `${effSvc.toFixed(0)}s` : ""}</span>
+        </div>
+      </td>
       <td style="padding:0.45rem 0.4rem;font-weight:700;color:${pctColor};">${pctText}</td>
       <td style="padding:0.45rem 0.4rem;color:#cbd5e1;">${splhText}</td>
     </tr>`;
@@ -166,20 +114,31 @@ export function renderHourlyBreakdown(shifts: ShiftPunch[], selectedDateStr: str
     });
   });
 
-  tbody.querySelectorAll<HTMLInputElement>(".hourly-svc-cell").forEach((input) => {
-    input.addEventListener("input", () => {
-      const hr = Number(input.dataset.hour);
-      const sec = Number(input.value || 0);
-      saveHourlySvc(selectedDateStr, hr, sec);
- renderPeriodRollup(shifts);
-      input.style.color = sec > 0 ? (sec <= targetSvc ? "#34d399" : "#f87171") : "#f8fafc";
+  const handleSvcChange = (row: HTMLTableRowElement | null, hr: number) => {
+    if (!row) return;
+    const w1 = Number(row.querySelector<HTMLInputElement>(".hourly-svc-w1")?.value || 0);
+    const w2 = Number(row.querySelector<HTMLInputElement>(".hourly-svc-w2")?.value || 0);
+    saveHourlySvc(selectedDateStr, hr, w1, w2);
+    renderPeriodRollup(shifts);
 
-      const newAvg = calcAvgServiceTime(loadHourlySvc(selectedDateStr));
-      const totalSvcCell = document.querySelector<HTMLElement>("#hourly-total-svc-cell");
-      if (totalSvcCell) {
-        totalSvcCell.textContent = newAvg > 0 ? `Avg ${newAvg.toFixed(0)}s` : "—";
-        totalSvcCell.style.color = newAvg > 0 ? (newAvg <= targetSvc ? "#34d399" : "#f87171") : "#94a3b8";
-      }
+    const eff = getHourEffectiveSvc({ w1, w2 });
+    const avgBadge = row.querySelector<HTMLElement>(".hourly-svc-avg");
+    if (avgBadge) {
+      avgBadge.textContent = eff > 0 ? `${eff.toFixed(0)}s` : "";
+      avgBadge.style.color = eff > 0 ? (eff <= targetSvc ? "#34d399" : "#f87171") : "#94a3b8";
+    }
+
+    const newAvg = calcAvgServiceTime(loadHourlySvc(selectedDateStr));
+    const totalSvcCell = document.querySelector<HTMLElement>("#hourly-total-svc-cell");
+    if (totalSvcCell) {
+      totalSvcCell.textContent = newAvg > 0 ? `Avg ${newAvg.toFixed(0)}s` : "—";
+      totalSvcCell.style.color = newAvg > 0 ? (newAvg <= targetSvc ? "#34d399" : "#f87171") : "#94a3b8";
+    }
+  };
+
+  tbody.querySelectorAll<HTMLInputElement>(".hourly-svc-w1, .hourly-svc-w2").forEach((input) => {
+    input.addEventListener("input", () => {
+      handleSvcChange(input.closest("tr"), Number(input.dataset.hour));
     });
   });
 }
