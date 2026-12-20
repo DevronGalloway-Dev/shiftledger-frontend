@@ -23,6 +23,7 @@ import {
 import { renderHourlyBreakdown } from "./ui/hourlyLabor";
 import { renderPeriodRollup } from "./ui/periodRollup";
 import { renderCrewRoster, saveCrewMember } from "./ui/crewRoster";
+import { hydrateWorkspaceFromCloud } from "./ui/cloudHydrate";
 import { initModals, openFixModal } from "./ui/modals";
 import { initCashCalculator } from "./ui/cashCalculator";
 import type { ShiftPunch } from "./types/shift";
@@ -60,6 +61,7 @@ async function loadAndRender(): Promise<void> {
  renderPeriodRollup(allShifts);
  })
  .catch(() => {});
+ hydrateWorkspaceFromCloud(allShifts, monthStartStr, getSelectedHourlyDate, (name, rate) => runAction(() => clockInEmployee(name, rate)));
  renderHourlyBreakdown(allShifts, getSelectedHourlyDate());
  renderPeriodRollup(allShifts);
  renderCrewRoster(allShifts, (name, rate) => runAction(() => clockInEmployee(name, rate)));

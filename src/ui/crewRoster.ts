@@ -1,4 +1,4 @@
-import { getStoreId } from "../api/shiftApi";
+import { getDeviceId, getStoreId, getStoreKey } from "../api/shiftApi";
 import type { ShiftPunch } from "../types/shift";
 
 export interface CrewMember {
@@ -8,6 +8,19 @@ export interface CrewMember {
 
 function rosterStorageKey(): string {
   return `shiftledger_crew_roster_${getStoreId()}`;
+}
+
+function pushRosterToCloud(roster: CrewMember[]): void {
+  fetch("/api/workspace/roster", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Tenant-Id": getStoreId(),
+      "X-Store-Key": getStoreKey(),
+      "X-Device-Id": getDeviceId(),
+    },
+    body: JSON.stringify({ rosterJson: JSON.stringify(roster) }),
+  }).catch(() => {});
 }
 
 export function loadCrewRoster(): CrewMember[] {
@@ -31,11 +44,13 @@ export function saveCrewMember(name: string, rate: number): void {
   }
   roster.sort((a, b) => a.name.localeCompare(b.name));
   localStorage.setItem(rosterStorageKey(), JSON.stringify(roster));
+  pushRosterToCloud(roster);
 }
 
 export function removeCrewMember(name: string): void {
   const updated = loadCrewRoster().filter((m) => m.name.toLowerCase() !== name.toLowerCase());
   localStorage.setItem(rosterStorageKey(), JSON.stringify(updated));
+  pushRosterToCloud(updated);
 }
 
 export function renderCrewRoster(

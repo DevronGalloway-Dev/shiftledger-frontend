@@ -1,4 +1,4 @@
-import { getStoreId, saveCloudHourlySale } from "../api/shiftApi";
+import { getDeviceId, getStoreId, getStoreKey, saveCloudHourlySale } from "../api/shiftApi";
 
 const syncTimers: Record<string, number> = {};
 
@@ -32,7 +32,7 @@ export function saveHourlySale(dateStr: string, hour: number, amount: number): v
   }
   localStorage.setItem(salesStorageKey(dateStr), JSON.stringify(current));
 
-  const timerKey = `${dateStr}_${hour}`;
+  const timerKey = `sale_${dateStr}_${hour}`;
   window.clearTimeout(syncTimers[timerKey]);
   syncTimers[timerKey] = window.setTimeout(() => {
     saveCloudHourlySale(dateStr, hour, amount).catch(() => {});
@@ -68,6 +68,21 @@ export function saveHourlySvc(dateStr: string, hour: number, w1: number, w2: num
     delete current[hour];
   }
   localStorage.setItem(svcStorageKey(dateStr), JSON.stringify(current));
+
+  const timerKey = `svc_${dateStr}_${hour}`;
+  window.clearTimeout(syncTimers[timerKey]);
+  syncTimers[timerKey] = window.setTimeout(() => {
+    fetch("/api/workspace/svc", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Tenant-Id": getStoreId(),
+        "X-Store-Key": getStoreKey(),
+        "X-Device-Id": getDeviceId(),
+      },
+      body: JSON.stringify({ saleDate: dateStr, saleHour: hour, w1, w2 }),
+    }).catch(() => {});
+  }, 400);
 }
 
 export function getHourEffectiveSvc(entry?: DualSvcEntry): number {
